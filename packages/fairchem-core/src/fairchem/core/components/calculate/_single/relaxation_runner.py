@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import traceback
+from collections import Counter
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
@@ -87,7 +88,7 @@ class RelaxationRunner(PreemptableMixin, CalculateRunner):
 
         # State tracking for checkpointing
         self._completed_results: list[dict[str, Any]] = []
-        self._completed_sids: set = set()
+        self._completed_sids: Counter = Counter()
         self._current_results: list[dict[str, Any]] = []
         self._current_job_num: int = 0
         self._current_num_jobs: int = 1
@@ -100,8 +101,10 @@ class RelaxationRunner(PreemptableMixin, CalculateRunner):
 
         Splits the input data into chunks and processes the chunk corresponding
         to job_num. Skips structures already completed in a previous run
-        (loaded from checkpoint). On STOPFAIR, saves partial progress and
-        stops gracefully without writing the final results file.
+        (loaded from checkpoint). Structures may share a sid, such as frames of
+        one file, so only as many are skipped per sid as were completed. On
+        STOPFAIR, saves partial progress and stops gracefully without writing
+        the final results file.
 
         Args:
             job_num (int, optional): Current job number in array job. Defaults to 0.
@@ -116,6 +119,7 @@ class RelaxationRunner(PreemptableMixin, CalculateRunner):
         self._current_results = list(self._completed_results)
 
         chunk_indices = np.array_split(range(len(self.input_data)), num_jobs)[job_num]
+        to_skip = self._completed_sids.copy()
 
         # Build STOPFAIR observer if heartbeat_interval is configured
         stopfair_observers = None
@@ -132,7 +136,8 @@ class RelaxationRunner(PreemptableMixin, CalculateRunner):
                 atoms = self.input_data[i]
                 sid = atoms.info.get("sid", i)
 
-                if sid in self._completed_sids:
+                if to_skip[sid] > 0:
+                    to_skip[sid] -= 1
                     continue
 
                 results = {
@@ -289,9 +294,10 @@ class RelaxationRunner(PreemptableMixin, CalculateRunner):
         if not progress_file.exists():
             return
 
-        df_progress = pd.read_json(progress_file)
+        # dtype=False keeps a string sid such as "0012" from being read as 12
+        df_progress = pd.read_json(progress_file, dtype=False)
         self._completed_results = df_progress.to_dict(orient="records")
-        self._completed_sids = {r["sid"] for r in self._completed_results}
+        self._completed_sids = Counter(r["sid"] for r in self._completed_results)
         logging.info(
             f"Loaded {len(self._completed_results)} completed structures from checkpoint at "
             f"{checkpoint_dir}, will resume after skipping those."

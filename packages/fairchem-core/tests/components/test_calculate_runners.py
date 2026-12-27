@@ -19,6 +19,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import pytest
 from ase.build import bulk
 from ase.calculators.emt import EMT
 
@@ -244,12 +245,39 @@ class TestRelaxationRunnerCheckpointing:
         runner2.load_state(str(checkpoint_dir))
 
         assert len(runner2._completed_results) == 4
-        assert runner2._completed_sids == {0, 1, 2, 3}
+        assert set(runner2._completed_sids) == {0, 1, 2, 3}
 
         results2 = runner2.calculate(job_num=0, num_jobs=1)
         # All structures were skipped; returned results come from the loaded checkpoint
         assert len(results2) == 4
         assert {r["sid"] for r in results2} == {0, 1, 2, 3}
+
+    @pytest.mark.parametrize(
+        "sids",
+        [
+            ["a.xyz", "a.xyz", "a.xyz", "b.xyz"],  # frames of one file
+            ["0001", "0002", "0003", "0004"],  # numeric strings
+        ],
+    )
+    def test_resume_computes_each_remaining_structure_once(self, tmp_path, sids):
+        """A run resumed from a partial checkpoint computes exactly what is left."""
+        atoms_list = [bulk("Cu", cubic=True).repeat((n, 1, 1)) for n in range(1, 5)]
+        for atoms, sid in zip(atoms_list, sids):
+            atoms.info["sid"] = sid
+        job_config = _make_job_config(tmp_path)
+
+        # the checkpoint a run preempted after two structures leaves behind
+        runner1 = RelaxationRunner(EMT(), input_data=atoms_list[:2], steps=1)
+        runner1._job_config = job_config
+        runner1.calculate()
+
+        runner2 = RelaxationRunner(EMT(), input_data=atoms_list, steps=1)
+        runner2._job_config = job_config
+        runner2.load_state(job_config.metadata.preemption_checkpoint_dir)
+        results = runner2.calculate()
+
+        assert [r["natoms"] for r in results] == [4, 8, 12, 16]
+        assert [r["sid"] for r in results] == sids
 
     def test_stopfair_graceful_stop(self, tmp_path):
         """STOPFAIR file triggers graceful stop: partial checkpoint saved, results not written."""
