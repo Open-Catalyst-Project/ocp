@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import random
 
+import ase
 import numpy as np
 import pytest
 from fairchem.data.oc.core import Adsorbate, Bulk, InterfaceConfig, Ion, Slab, Solvent
@@ -77,3 +78,24 @@ class TestInterface:
 
             solvent_ions_atoms = atoms[atoms.get_tags() == 3]
             assert len(solvent_ions_atoms) == n_solvent_atoms + n_ions
+
+    def test_ion_positions_fill_the_cell(self):
+        """
+        Test that the ions are placed uniformly in the whole unit cell.
+        """
+        np.random.seed(1)
+
+        cell = [[8, 0, 0], [4, 7, 0], [0, 0, 10]]
+        ion = ase.Atoms("Na", cell=cell)
+        config = InterfaceConfig.__new__(InterfaceConfig)  # skip the packmol run
+
+        positions = []
+        for _ in range(4000):
+            config.randomize_coords(ion)
+            positions.append(ion.positions[0].copy())
+        fractions = ion.cell.scaled_positions(np.array(positions))
+
+        # each eighth of the cell should get 1/8 of the ions
+        octants = (fractions > 0.5) @ [1, 2, 4]
+        shares = np.bincount(octants, minlength=8) / len(fractions)
+        np.testing.assert_allclose(shares, 1 / 8, atol=0.03)
