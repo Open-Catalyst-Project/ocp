@@ -1,0 +1,25 @@
+name: pr policy tests
+
+on:
+  pull_request:
+    paths:
+      - .github/scripts/pr_policy.py
+      - .github/scripts/test_pr_policy.py
+      - .github/PULL_REQUEST_TEMPLATE.md
+      - .github/workflows/pr-policy.yml
+      - .github/workflows/pr-policy-tests.yml
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Run the policy unit tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
