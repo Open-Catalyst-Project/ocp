@@ -283,6 +283,5 @@ class InterfaceConfig(MultipleAdsorbateSlabConfig):
         Randomly place the atoms in its unit cell.
         """
         cell_weights = np.random.rand(3)
-        cell_weights /= np.sum(cell_weights)
         xyz = np.dot(cell_weights, atoms.cell)
         atoms.set_center_of_mass(xyz)
