@@ -35,6 +35,19 @@ def test_import_fairchem_core_is_lightweight():
     assert "fairchem.core.calculate" not in modules
 
 
+def test_uma_radial_import_does_not_require_torchscript() -> None:
+    subprocess.run(
+        [
+            sys.executable,
+            "-W",
+            "error:`torch.jit.script`:DeprecationWarning",
+            "-c",
+            "from fairchem.core.models.uma.nn import radial",
+        ],
+        check=True,
+    )
+
+
 @pytest.mark.parametrize(
     "statement",
     [

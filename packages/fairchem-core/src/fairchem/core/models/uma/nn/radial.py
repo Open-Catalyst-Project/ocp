@@ -13,8 +13,7 @@ import torch
 import torch.nn as nn
 
 
-@torch.jit.script
-def gaussian(x: torch.Tensor, mean, std) -> torch.Tensor:
+def gaussian(x: torch.Tensor, mean: torch.Tensor, std: torch.Tensor) -> torch.Tensor:
     a = (2 * math.pi) ** 0.5
     return torch.exp(-0.5 * (((x - mean) / std) ** 2)) / (a * std)
 
