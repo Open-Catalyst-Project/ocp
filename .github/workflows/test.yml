@@ -450,7 +450,7 @@ jobs:
       # the tests-passed job reports the final state.
       - name: Report tests-passed pending
         if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -809,7 +809,7 @@ jobs:
       # checkout, so PR code cannot alter it).
       - name: Report tests-passed on the tested commit
         if: ${{ always() && (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           JOB_STATUS: ${{ job.status }}
